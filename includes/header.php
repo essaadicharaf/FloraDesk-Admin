@@ -55,6 +55,9 @@
           >
             Inventaire
           </a>
+          <a href="commandes.php" class="text-[#FFFDD0]/85 hover:text-[#FFFFF0] border-b-2 border-transparent hover:border-[#E0B0FF] pb-1 transition-colors">
+  Commandes
+</a>
           <a
             href="#formulaire-plante"
             class="bg-[#FFFDD0] hover:bg-[#FFFFF0] text-[#008080] border border-[#CFB53B] px-4 py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm font-semibold shadow-xs transition-all"
