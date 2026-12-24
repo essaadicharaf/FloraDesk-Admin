@@ -237,12 +237,14 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
           </div>
         </form>
         <!-- Zone Empty State / Messages dynamiques -->
-        <div id="plants-feedback" aria-live="polite" class="hidden ornate-frame bg-[#FFFDD0]/60 p-10 text-center">
-          <p class="font-['Cormorant_Garamond',serif] font-bold text-2xl text-[#008080]">Aucune plante trouvée</p>
-          <p class="text-sm text-[#1A2626]/75 mt-1">
-            Essayez de modifier votre recherche ou de réinitialiser les filtres.
-          </p>
-        </div>
+        <?php if (count($plantes) === 0): ?>
+<div id="plants-feedback" aria-live="polite" class="ornate-frame bg-[#FFFDD0]/60 p-10 text-center">
+  <p class="font-['Cormorant_Garamond',serif] font-bold text-2xl text-[#008080]">Aucune plante trouvée</p>
+  <p class="text-sm text-[#1A2626]/75 mt-1">
+    Essayez de modifier votre recherche ou de réinitialiser les filtres.
+  </p>
+</div>
+<?php endif; ?>
         <!-- Grille Responsive des Plantes -->
         <p id="plant-delete-feedback" role="status" class="hidden rounded-lg border px-4 py-3 text-sm font-medium"></p>
         <div id="plants-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -349,7 +351,9 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
     </div>
 
     <div class="mt-6 flex flex-col gap-3 border-t border-[#DCCB8C] pt-5 sm:flex-row sm:justify-end">
-      <button type="button" id="cancel-edit-btn" class="hidden min-h-11 cursor-pointer rounded-lg border border-[#9AAEA1] bg-white px-5 py-2.5 text-sm font-semibold text-[#006b69] hover:bg-[#F3F5E7]">Annuler la modification</button>
+      <?php if ($planteId > 0): ?>
+  <a href="index.php#formulaire-plante" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#9AAEA1] bg-white px-5 py-2.5 text-sm font-semibold text-[#006b69] hover:bg-[#F3F5E7]">Annuler la modification</a>
+<?php endif; ?>
       <button type="submit" id="submit-plant-btn" class="min-h-11 cursor-pointer rounded-lg bg-[#006b69] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#005653]">Enregistrer la plante</button>
     </div>
   </form>
