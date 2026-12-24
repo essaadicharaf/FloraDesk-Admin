@@ -15,11 +15,11 @@ $plantes = getPlantes($pdo);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="FloraDesk — Gestion de pépinière, suivi d'inventaire et météo agricole en temps réel."
-    />
-    <title>FloraDesk — Gestion de Pépinière &amp; Météo Agricole</title>
+   <meta
+  name="description"
+  content="FloraDesk Admin — Gestion de la pépinière : inventaire, commandes et tableau de bord."
+/>
+<title>FloraDesk Admin — Gestion de la pépinière</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,7 +27,7 @@ $plantes = getPlantes($pdo);
       rel="stylesheet"
     />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="assets/css/style.css" />
 
   </head>
   <body
@@ -42,7 +42,7 @@ $plantes = getPlantes($pdo);
           aria-label="FloraDesk - Accueil"
         >
           <div class="h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#CFB53B] bg-[#FFFFF0]">
-            <img src="./data/plant-placeholder.svg" alt="" class="block h-full w-full scale-150 object-contain" />
+             <span class="flex h-full w-full items-center justify-center font-['Cormorant_Garamond',serif] text-xl font-bold text-[#008080]">F</span>
           </div>
 
           <div>
@@ -52,8 +52,7 @@ $plantes = getPlantes($pdo);
               FloraDesk
             </span>
             <span class="text-[11px] text-[#FFFDD0]/90 tracking-[0.16em] uppercase block mt-0.5">
-              Pépinière &amp; Météo
-            </span>
+Admin · Pépinière            </span>
           </div>
         </a>
         <!-- Navigation Desktop & Tablette -->
@@ -521,12 +520,11 @@ $plantes = getPlantes($pdo);
           <span class="font-['Cormorant_Garamond',serif] font-bold text-lg text-[#FFFFF0] tracking-wide">
             FloraDesk
           </span>
-          <span class="text-[#FFFDD0]/85">&mdash; Pépinière &amp; Météo Agricole</span>
-        </div>
+<span class="text-[#FFFDD0]/85">&mdash; Gestion de la pépinière</span>        </div>
         <p class="text-[#FFFDD0]/85 text-center">Copyright &copy; 2026 &bull; FloraDesk .</p>
       </div>
     </footer>
 
-    <script type="module" src="js/main.js"></script>
+
   </body>
 </html>
