@@ -6,8 +6,12 @@ require_once __DIR__ . '/src/categories.php';
 $categories = getCategories($pdo);
 require_once __DIR__ . '/src/plantes.php';
 
-$plantes = getPlantes($pdo);
+$recherche = trim($_GET['recherche'] ?? '');
+$categorieId = isset($_GET['categorie_id']) && $_GET['categorie_id'] !== ''
+    ? (int) $_GET['categorie_id']
+    : null;
 
+$plantes = getPlantes($pdo, $recherche, $categorieId);
 ?>
 
 <!doctype html>
@@ -15,11 +19,11 @@ $plantes = getPlantes($pdo);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-   <meta
-  name="description"
-  content="FloraDesk Admin — Gestion de la pépinière : inventaire, commandes et tableau de bord."
-/>
-<title>FloraDesk Admin — Gestion de la pépinière</title>
+    <meta
+      name="description"
+      content="FloraDesk Admin — Gestion de la pépinière : inventaire, commandes et tableau de bord."
+    />
+    <title>FloraDesk Admin — Gestion de la pépinière</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -42,7 +46,7 @@ $plantes = getPlantes($pdo);
           aria-label="FloraDesk - Accueil"
         >
           <div class="h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#CFB53B] bg-[#FFFFF0]">
-             <span class="flex h-full w-full items-center justify-center font-['Cormorant_Garamond',serif] text-xl font-bold text-[#008080]">F</span>
+            <span class="flex h-full w-full items-center justify-center font-['Cormorant_Garamond',serif] text-xl font-bold text-[#008080]">F</span>
           </div>
 
           <div>
@@ -52,7 +56,8 @@ $plantes = getPlantes($pdo);
               FloraDesk
             </span>
             <span class="text-[11px] text-[#FFFDD0]/90 tracking-[0.16em] uppercase block mt-0.5">
-Admin · Pépinière            </span>
+              Admin · Pépinière
+            </span>
           </div>
         </a>
         <!-- Navigation Desktop & Tablette -->
@@ -186,10 +191,11 @@ Admin · Pépinière            </span>
             id="results-count"
             class="text-xs md:text-sm font-semibold text-[#005F9E] bg-[#FFFDD0] border border-[#CFB53B]/80 px-3 py-1 rounded-full w-fit"
           >
-  <?= count($plantes) ?> références
+            <?= count($plantes) ?> références
           </span>
         </div>
         <!-- Barre d'outils : Recherche + Filtre Catégorie + Tri -->
+        <form method="get" action="index.php">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div class="md:col-span-5 relative">
             <label for="search-input" class="sr-only">Rechercher une plante</label>
@@ -206,7 +212,9 @@ Admin · Pépinière            </span>
             <input
               type="search"
               id="search-input"
-              placeholder="Rechercher (ex. Menthe, Mentha spicata...)"
+              name="recherche"
+              value="<?= htmlspecialchars($recherche, ENT_QUOTES, 'UTF-8') ?>"
+              placeholder="Rechercher par nom..."
               class="nouveau-input w-full bg-[#FFFFF0] rounded-xl py-2.5 pl-10 pr-4 text-sm text-[#1A2626] placeholder-[#1A2626]/45"
             />
           </div>
@@ -214,32 +222,26 @@ Admin · Pépinière            </span>
             <label for="category-filter" class="sr-only">Filtrer par catégorie</label>
             <select
               id="category-filter"
+              name="categorie_id"
               class="nouveau-input w-full bg-[#FFFFF0] rounded-xl py-2.5 px-3.5 text-sm text-[#1A2626]"
             >
-              <option value="all">Toutes les catégories</option>
-              <option value="Aromatique">Aromatique</option>
-              <option value="Plante d'intérieur">Plante d'intérieur</option>
-              <option value="Arbre fruitier">Arbre fruitier</option>
-              <option value="Succulente">Succulente</option>
-              <option value="Plante ornementale">Plante ornementale</option>
-            </select>
-          </div>
-          <div class="md:col-span-3">
-            <label for="sort-select" class="sr-only">Trier l'inventaire</label>
-            <select
-              id="sort-select"
-              class="nouveau-input w-full bg-[#FFFFF0] rounded-xl py-2.5 px-3.5 text-sm text-[#1A2626]"
-            >
-              <option value="default">Tri : Par défaut</option>
-              <option value="name-asc">Nom (A &rarr; Z)</option>
-              <option value="name-desc">Nom (Z &rarr; A)</option>
-              <option value="price-asc">Prix (croissant)</option>
-              <option value="price-desc">Prix (décroissant)</option>
-              <option value="quantity-asc">Stock (croissant)</option>
-              <option value="quantity-desc">Stock (décroissant)</option>
+              <option value="">Toutes les catégories</option>
+              <?php foreach ($categories as $categorie): ?>
+                <option
+                  value="<?= (int) $categorie['id'] ?>"
+                  <?= $categorieId === (int) $categorie['id'] ? 'selected' : '' ?>
+                >
+                  <?= htmlspecialchars($categorie['nom'], ENT_QUOTES, 'UTF-8') ?>
+                </option>
+              <?php endforeach; ?>
             </select>
           </div>
         </div>
+          <div class="flex gap-2 mt-3">
+            <button type="submit" class="rounded-xl bg-[#006b69] px-5 py-2.5 text-sm font-semibold text-white">Rechercher</button>
+            <a href="index.php" class="rounded-xl border border-[#CFB53B] px-5 py-2.5 text-sm font-semibold text-[#006b69]">Réinitialiser</a>
+          </div>
+        </form>
         <!-- Zone Empty State / Messages dynamiques -->
         <div id="plants-feedback" aria-live="polite" class="hidden ornate-frame bg-[#FFFDD0]/60 p-10 text-center">
           <p class="font-['Cormorant_Garamond',serif] font-bold text-2xl text-[#008080]">Aucune plante trouvée</p>
@@ -520,11 +522,11 @@ Admin · Pépinière            </span>
           <span class="font-['Cormorant_Garamond',serif] font-bold text-lg text-[#FFFFF0] tracking-wide">
             FloraDesk
           </span>
-<span class="text-[#FFFDD0]/85">&mdash; Gestion de la pépinière</span>        </div>
+          <span class="text-[#FFFDD0]/85">&mdash; Gestion de la pépinière</span>
+        </div>
         <p class="text-[#FFFDD0]/85 text-center">Copyright &copy; 2026 &bull; FloraDesk .</p>
       </div>
     </footer>
-
 
   </body>
 </html>
