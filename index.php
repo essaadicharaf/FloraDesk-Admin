@@ -1,10 +1,96 @@
 <?php
+session_start();
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/src/categories.php';
+require_once __DIR__ . '/src/plantes.php';
 
 $categories = getCategories($pdo);
-require_once __DIR__ . '/src/plantes.php';
+
+$erreurs = [];
+$valeurs = ['nom' => '', 'categorie_id' => '', 'prix_vente' => '', 'stock' => '', 'seuil_alerte' => ''];
+$planteId = isset($_GET['modifier']) ? (int) $_GET['modifier'] : 0;
+
+if ($planteId > 0) {
+    $planteAModifier = getPlanteById($pdo, $planteId);
+    if ($planteAModifier !== null) {
+        $valeurs = [
+            'nom' => $planteAModifier['nom'],
+            'categorie_id' => (string) $planteAModifier['categorie_id'],
+            'prix_vente' => (string) $planteAModifier['prix_vente'],
+            'stock' => (string) $planteAModifier['stock'],
+            'seuil_alerte' => (string) $planteAModifier['seuil_alerte'],
+        ];
+    }
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'supprimer') {
+    $idSupprimer = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+
+    if ($idSupprimer > 0 && planteEstCommandee($pdo, $idSupprimer)) {
+        $_SESSION['message_erreur'] = 'Suppression refusée : cette plante a déjà été commandée.';
+    } elseif ($idSupprimer > 0) {
+        supprimerPlante($pdo, $idSupprimer);
+        $_SESSION['message'] = 'Plante supprimée avec succès.';
+    }
+
+    header('Location: index.php');
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $valeurs = [
+        'nom' => trim($_POST['nom'] ?? ''),
+        'categorie_id' => $_POST['categorie_id'] ?? '',
+        'prix_vente' => trim($_POST['prix_vente'] ?? ''),
+        'stock' => trim($_POST['stock'] ?? ''),
+        'seuil_alerte' => trim($_POST['seuil_alerte'] ?? ''),
+    ];
+
+    if ($valeurs['nom'] === '') {
+        $erreurs['nom'] = 'Le nom est obligatoire.';
+    }
+    if ($valeurs['categorie_id'] === '') {
+        $erreurs['categorie_id'] = 'La catégorie est obligatoire.';
+    }
+    if (!is_numeric($valeurs['prix_vente']) || (float) $valeurs['prix_vente'] <= 0) {
+        $erreurs['prix_vente'] = 'Le prix doit être supérieur à 0.';
+    }
+    if (!is_numeric($valeurs['stock']) || (int) $valeurs['stock'] < 0) {
+        $erreurs['stock'] = 'Le stock doit être supérieur ou égal à 0.';
+    }
+    if (!is_numeric($valeurs['seuil_alerte']) || (int) $valeurs['seuil_alerte'] < 0) {
+        $erreurs['seuil_alerte'] = 'Le seuil doit être supérieur ou égal à 0.';
+    }
+
+    if ($erreurs === []) {
+    $idPost = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+
+    if ($idPost > 0) {
+        modifierPlante(
+            $pdo,
+            $idPost,
+            $valeurs['nom'],
+            (float) $valeurs['prix_vente'],
+            (int) $valeurs['stock'],
+            (int) $valeurs['seuil_alerte'],
+            (int) $valeurs['categorie_id']
+        );
+        $_SESSION['message'] = 'Plante modifiée avec succès.';
+    } else {
+        ajouterPlante(
+            $pdo,
+            $valeurs['nom'],
+            (float) $valeurs['prix_vente'],
+            (int) $valeurs['stock'],
+            (int) $valeurs['seuil_alerte'],
+            (int) $valeurs['categorie_id']
+        );
+        $_SESSION['message'] = 'Plante ajoutée avec succès.';
+    }
+
+    header('Location: index.php');
+    exit;
+}
+}
 
 $recherche = trim($_GET['recherche'] ?? '');
 $categorieId = isset($_GET['categorie_id']) && $_GET['categorie_id'] !== ''
@@ -124,7 +210,15 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
           <li class="font-semibold text-[#008080]" aria-current="page">Gestion de Pépinière</li>
         </ol>
       </nav>
-      <!-- TABLEAU DE BORD KPIs + MÉTÉO AGRICOLE -->
+
+      <!-- message  -->
+       <?php if (!empty($_SESSION['message'])): ?>
+  <p class="rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
+    <?= htmlspecialchars($_SESSION['message'], ENT_QUOTES, 'UTF-8') ?>
+  </p>
+  <?php unset($_SESSION['message']); ?>
+<?php endif; ?>
+      <!-- TABLEAU DE BORD KPIs -->
     <section id="dashboard" aria-labelledby="dashboard-title" class="space-y-6">
   <div class="rounded-2xl border border-[#CFB53B]/60 bg-linear-to-br from-[#FFF8DF] to-[#FFFFF7] p-5 sm:p-8">
     <div>
@@ -143,17 +237,17 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
     </div>
 
     <dl class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3" aria-live="polite">
-      <div class="rounded-xl border border-[#E8DEB6] bg-[#FFFEFA] p-4">
+      <div class="rounded-2xl border border-[#E8DEB6] bg-[#FFFEFA] p-5 shadow-sm">
         <dt class="text-sm font-semibold text-[#4e6160]">Références</dt>
-        <dd id="kpi-references" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">—</dd>
+        <dd id="kpi-references" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">16</dd>
       </div>
-      <div class="rounded-xl border border-[#E8DEB6] bg-[#FFFEFA] p-4">
+      <div class="rounded-2xl border border-[#E8DEB6] bg-[#FFFEFA] p-5 shadow-sm">
         <dt class="text-sm font-semibold text-[#4e6160]">Unités en stock</dt>
-        <dd id="kpi-quantity" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">—</dd>
+        <dd id="kpi-quantity" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">362</dd>
       </div>
-      <div class="rounded-xl border border-[#E8DEB6] bg-[#FFFEFA] p-4">
+      <div class="rounded-2xl border border-[#E8DEB6] bg-[#FFFEFA] p-5 shadow-sm">
         <dt class="text-sm font-semibold text-[#4e6160]">Valeur de l’inventaire</dt>
-        <dd id="kpi-value" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">—</dd>
+        <dd id="kpi-value" class="mt-1 font-['Cormorant_Garamond',serif] text-4xl font-bold leading-none text-[#006b69]">22 766 DH</dd>
       </div>
     </dl>
   </div>
@@ -251,10 +345,10 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
         </div>
         <!-- Grille Responsive des Plantes -->
         <p id="plant-delete-feedback" role="status" class="hidden rounded-lg border px-4 py-3 text-sm font-medium"></p>
-        <div id="plants-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div id="plants-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
 <?php foreach ($plantes as $plante): ?>
-    <article class="rounded-xl border border-[#CFB53B]/60 bg-[#FFFFF7] p-4">
-        <h3 class="text-lg font-bold text-[#008080]">
+    <article class="rounded-2xl border border-[#CFB53B]/60 bg-[#FFFFF7] p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        <h3 class="font-['Cormorant_Garamond',serif] text-2xl font-bold leading-tight text-[#006b69]">
             <?= htmlspecialchars($plante['nom'], ENT_QUOTES, 'UTF-8') ?>
         </h3>
 
@@ -262,227 +356,101 @@ $plantes = getPlantes($pdo, $recherche, $categorieId);
             <?= htmlspecialchars($plante['categorie'], ENT_QUOTES, 'UTF-8') ?>
         </p>
 
-        <p class="mt-3 font-semibold">
+        <p class="mt-4 text-2xl font-bold text-[#1A2626]">
             <?= number_format((float) $plante['prix_vente'], 2, ',', ' ') ?> DH
         </p>
 
-        <p class="text-sm">Stock : <?= (int) $plante['stock'] ?></p>
+        <p class="mt-2 inline-flex rounded-full bg-[#F3F5E7] px-3 py-1 text-sm font-semibold text-[#006b69]">Stock : <?= (int) $plante['stock'] ?></p>
+
+        <p class="mt-2 text-sm text-slate-600">Seuil d'alerte : <?= (int) $plante['seuil_alerte'] ?></p>
 
         <?php if ((int) $plante['stock'] <= (int) $plante['seuil_alerte']): ?>
-            <span class="mt-2 inline-block rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+            <span class="mt-2 inline-block rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200">
                 Stock critique
             </span>
         <?php endif; ?>
+
+        <div class="mt-4 flex gap-2">
+          <a href="index.php?modifier=<?= (int) $plante['id'] ?>#formulaire-plante" class="flex-1 rounded-lg border border-[#006b69] px-3 py-2 text-center text-sm font-semibold text-[#006b69] hover:bg-[#006b69] hover:text-white">Modifier</a>
+          <form method="post" action="index.php" class="flex-1"
+      onsubmit="return confirm('Supprimer cette plante ?');">
+    <input type="hidden" name="action" value="supprimer" />
+    <input type="hidden" name="id" value="<?= (int) $plante['id'] ?>" />
+    <button type="submit" class="w-full rounded-lg border border-[#800020] px-3 py-2 text-sm font-semibold text-[#800020] hover:bg-[#800020] hover:text-white">Supprimer</button>
+</form>
+        </div>
     </article>
 <?php endforeach; ?>        </div>
       </section>
       <!-- FORMULAIRE CRUD ACCESSIBLE (AJOUT / MODIFICATION) -->
-     <section
-  id="formulaire-plante"
-  aria-labelledby="form-title"
-  class="overflow-hidden rounded-2xl border border-[#DCCB8C] bg-[#FFFFF7] shadow-sm"
->
+<section id="formulaire-plante" aria-labelledby="form-title" class="overflow-hidden rounded-2xl border border-[#DCCB8C] bg-[#FFFFF7] shadow-sm">
   <div class="border-b border-[#DCCB8C] bg-[#F3F5E7] px-5 py-6 sm:px-8">
-    <h2
-      id="form-title"
-      class="font-['Cormorant_Garamond',serif] text-3xl font-bold leading-tight text-[#006b69] sm:text-4xl"
-    >
-      Ajouter ou modifier une plante
-    </h2>
-    <p class="mt-2 text-sm text-[#4E6160]">Les champs marqués d’un astérisque (*) sont obligatoires.</p>
+    <h2 id="form-title" class="font-['Cormorant_Garamond',serif] text-3xl font-bold leading-tight text-[#006b69] sm:text-4xl">Ajouter ou modifier une plante</h2>
+    <p class="mt-2 text-sm text-[#4E6160]">Les champs marqués d'un astérisque (*) sont obligatoires.</p>
   </div>
 
-  <form id="plant-form" novalidate>
-    <input type="hidden" id="plant-id" name="id" />
-
-    <div class="grid gap-6 p-5 sm:p-8 lg:grid-cols-3 lg:gap-8">
-      <div class="min-w-0 lg:col-span-2">
-        <h3 class="text-base font-semibold text-[#1A2626]">Informations de la plante</h3>
-        <div class="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2">
-          <div class="min-w-0">
-            <label for="plant-name" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Nom commun <span aria-hidden="true" class="text-[#800020]">*</span>
-            </label>
-            <input
-              type="text"
-              id="plant-name"
-              name="name"
-              required
-              placeholder="Ex. Menthe Verte"
-              aria-invalid="false"
-              aria-describedby="error-name"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            />
-            <p id="error-name" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-
-          <div class="min-w-0">
-            <label for="plant-scientific" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Nom scientifique
-            </label>
-            <input
-              type="text"
-              id="plant-scientific"
-              name="scientificName"
-              placeholder="Ex. Mentha spicata"
-              aria-invalid="false"
-              aria-describedby="error-scientific"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:italic placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            />
-            <p id="error-scientific" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-
-          <div class="min-w-0">
-            <label for="plant-category" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Catégorie <span aria-hidden="true" class="text-[#800020]">*</span>
-            </label>
-            <select
-              id="plant-category"
-              name="category"
-              required
-              aria-invalid="false"
-              aria-describedby="error-category"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            >
-              <option value="">Choisir une catégorie</option>
-              <?php if (isset($categories)): ?>
-                <?php foreach ($categories as $categorie): ?>
-                  <?php $nom = htmlspecialchars($categorie['nom'], ENT_QUOTES, 'UTF-8'); ?>
-                  <option value="<?= $nom ?>"><?= $nom ?></option>
-                <?php endforeach; ?>
-              <?php else: ?>
-                <option value="Aromatique">Aromatique</option>
-                <option value="Plante d'intérieur">Plante d'intérieur</option>
-                <option value="Arbre fruitier">Arbre fruitier</option>
-                <option value="Succulente">Succulente</option>
-                <option value="Plante ornementale">Plante ornementale</option>
-              <?php endif; ?>
-            </select>
-            <p id="error-category" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-
-          <div class="min-w-0">
-            <label for="plant-exposition" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Exposition <span aria-hidden="true" class="text-[#800020]">*</span>
-            </label>
-            <select
-              id="plant-exposition"
-              name="exposition"
-              required
-              aria-invalid="false"
-              aria-describedby="error-exposition"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            >
-              <option value="">Choisir l'exposition</option>
-              <option value="Plein soleil">Plein soleil</option>
-              <option value="Mi-ombre">Mi-ombre</option>
-              <option value="Lumière indirecte">Lumière indirecte</option>
-              <option value="Ombre">Ombre</option>
-            </select>
-            <p id="error-exposition" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-
-          <div class="min-w-0">
-            <label for="plant-watering" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Arrosage</label>
-            <select
-              id="plant-watering"
-              name="watering"
-              aria-invalid="false"
-              aria-describedby="error-watering"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            >
-              <option value="">Choisir la fréquence d’arrosage</option>
-              <option value="Faible">Faible</option>
-              <option value="Modéré">Modéré</option>
-              <option value="Fréquent">Fréquent</option>
-            </select>
-            <p id="error-watering" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-
-          <div class="min-w-0">
-            <label for="plant-image" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              URL de l’image <span class="font-normal text-[#4E6160]">(optionnel)</span>
-            </label>
-            <input
-              type="url"
-              id="plant-image"
-              name="image"
-              placeholder="https://images.unsplash.com/..."
-              aria-invalid="false"
-              aria-describedby="error-image"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            />
-            <p id="error-image" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-        </div>
+  <form id="plant-form" method="post" action="index.php" class="p-5 sm:p-8">
+<input type="hidden" id="plant-id" name="id" value="<?= $planteId ?>" />
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div class="min-w-0">
+        <label for="plant-name" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Nom <span aria-hidden="true" class="text-[#800020]">*</span></label>
+        <input type="text" id="plant-name" name="nom" required placeholder="Ex. Menthe Verte"
+          value="<?= htmlspecialchars($valeurs['nom'], ENT_QUOTES, 'UTF-8') ?>"
+          class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69]" />
+        <?php if (!empty($erreurs['nom'])): ?>
+          <p class="mt-1.5 text-xs font-semibold text-[#800020]"><?= htmlspecialchars($erreurs['nom'], ENT_QUOTES, 'UTF-8') ?></p>
+        <?php endif; ?>
       </div>
 
-      <div class="min-w-0 self-start rounded-xl border border-[#DCCB8C] bg-[#FCF7E5] p-4 sm:p-5">
-        <h3 class="text-base font-semibold text-[#1A2626]">Stock et prix</h3>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <div class="min-w-0">
-            <label for="plant-quantity" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Quantité en stock <span aria-hidden="true" class="text-[#800020]">*</span>
-            </label>
-            <input
-              type="number"
-              id="plant-quantity"
-              name="quantity"
-              min="0"
-              step="1"
-              required
-              placeholder="Ex. 10"
-              aria-invalid="false"
-              aria-describedby="error-quantity"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            />
-            <p id="error-quantity" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
+      <div class="min-w-0">
+        <label for="plant-category" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Catégorie <span aria-hidden="true" class="text-[#800020]">*</span></label>
+        <select id="plant-category" name="categorie_id" required class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69]">
+          <option value="">Choisir une catégorie</option>
+          <?php foreach ($categories as $categorie): ?>
+            <option value="<?= (int) $categorie['id'] ?>" <?= (int) $valeurs['categorie_id'] === (int) $categorie['id'] ? 'selected' : '' ?>>
+              <?= htmlspecialchars($categorie['nom'], ENT_QUOTES, 'UTF-8') ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+        <?php if (!empty($erreurs['categorie_id'])): ?>
+          <p class="mt-1.5 text-xs font-semibold text-[#800020]"><?= htmlspecialchars($erreurs['categorie_id'], ENT_QUOTES, 'UTF-8') ?></p>
+        <?php endif; ?>
+      </div>
 
-          <div class="min-w-0">
-            <label for="plant-price" class="mb-1.5 block text-sm font-medium text-[#1A2626]">
-              Prix unitaire (DH) <span aria-hidden="true" class="text-[#800020]">*</span>
-            </label>
-            <input
-              type="number"
-              id="plant-price"
-              name="price"
-              min="0.01"
-              step="0.5"
-              required
-              placeholder="Ex. 25.00"
-              aria-invalid="false"
-              aria-describedby="error-price"
-              class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69] aria-invalid:border-[#800020]"
-            />
-            <p id="error-price" class="mt-1.5 hidden text-xs font-semibold text-[#800020]" aria-live="polite"></p>
-          </div>
-        </div>
+      <div class="min-w-0">
+        <label for="plant-price" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Prix de vente (DH) <span aria-hidden="true" class="text-[#800020]">*</span></label>
+        <input type="number" id="plant-price" name="prix_vente" min="0.01" step="0.01" required placeholder="Ex. 25.00"
+          value="<?= htmlspecialchars($valeurs['prix_vente'], ENT_QUOTES, 'UTF-8') ?>"
+          class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69]" />
+        <?php if (!empty($erreurs['prix_vente'])): ?>
+          <p class="mt-1.5 text-xs font-semibold text-[#800020]"><?= htmlspecialchars($erreurs['prix_vente'], ENT_QUOTES, 'UTF-8') ?></p>
+        <?php endif; ?>
+      </div>
+
+      <div class="min-w-0">
+        <label for="plant-quantity" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Stock <span aria-hidden="true" class="text-[#800020]">*</span></label>
+        <input type="number" id="plant-quantity" name="stock" min="0" step="1" required placeholder="Ex. 10"
+          value="<?= htmlspecialchars($valeurs['stock'], ENT_QUOTES, 'UTF-8') ?>"
+          class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69]" />
+        <?php if (!empty($erreurs['stock'])): ?>
+          <p class="mt-1.5 text-xs font-semibold text-[#800020]"><?= htmlspecialchars($erreurs['stock'], ENT_QUOTES, 'UTF-8') ?></p>
+        <?php endif; ?>
+      </div>
+
+      <div class="min-w-0">
+        <label for="plant-seuil" class="mb-1.5 block text-sm font-medium text-[#1A2626]">Seuil d'alerte <span aria-hidden="true" class="text-[#800020]">*</span></label>
+        <input type="number" id="plant-seuil" name="seuil_alerte" min="0" step="1" required placeholder="Ex. 5"
+          value="<?= htmlspecialchars($valeurs['seuil_alerte'], ENT_QUOTES, 'UTF-8') ?>"
+          class="min-h-11 w-full rounded-lg border border-[#AAB8AB] bg-white px-3 py-2.5 text-sm text-[#1A2626] placeholder:text-[#667370] focus:border-[#006b69] focus:outline-2 focus:outline-offset-1 focus:outline-[#006b69]" />
+        <?php if (!empty($erreurs['seuil_alerte'])): ?>
+          <p class="mt-1.5 text-xs font-semibold text-[#800020]"><?= htmlspecialchars($erreurs['seuil_alerte'], ENT_QUOTES, 'UTF-8') ?></p>
+        <?php endif; ?>
       </div>
     </div>
 
-    <div class="border-t border-[#DCCB8C] bg-[#F9FAEF] px-5 py-4 sm:px-8">
-      <div
-        id="plant-save-feedback"
-        class="mb-3 hidden rounded-lg border px-4 py-3 text-sm font-medium"
-        role="status"
-      ></div>
-      <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          id="cancel-edit-btn"
-          class="hidden min-h-11 cursor-pointer rounded-lg border border-[#9AAEA1] bg-white px-5 py-2.5 text-sm font-semibold text-[#006b69] hover:bg-[#F3F5E7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006b69]"
-        >
-          Annuler la modification
-        </button>
-        <button
-          type="submit"
-          id="submit-plant-btn"
-          class="min-h-11 cursor-pointer rounded-lg bg-[#006b69] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#005653] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006b69]"
-        >
-          Enregistrer la plante
-        </button>
-      </div>
+    <div class="mt-6 flex flex-col gap-3 border-t border-[#DCCB8C] pt-5 sm:flex-row sm:justify-end">
+      <button type="button" id="cancel-edit-btn" class="hidden min-h-11 cursor-pointer rounded-lg border border-[#9AAEA1] bg-white px-5 py-2.5 text-sm font-semibold text-[#006b69] hover:bg-[#F3F5E7]">Annuler la modification</button>
+      <button type="submit" id="submit-plant-btn" class="min-h-11 cursor-pointer rounded-lg bg-[#006b69] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#005653]">Enregistrer la plante</button>
     </div>
   </form>
 </section>
