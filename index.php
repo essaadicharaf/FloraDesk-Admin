@@ -180,15 +180,14 @@ $plantes = getPlantes($pdo);
               Inventaire des Plantes
             </h2>
             <p class="text-xs md:text-sm text-[#1A2626]/75 mt-0.5">
-              Recherchez par nom commun ou scientifique, filtrez par catégorie et surveillez les stocks critiques (&le;
-              5).
+              Recherchez par nom, filtrez par catégorie et surveillez les stocks critiques (stock &le; seuil d'alerte).
             </p>
           </div>
           <span
             id="results-count"
             class="text-xs md:text-sm font-semibold text-[#005F9E] bg-[#FFFDD0] border border-[#CFB53B]/80 px-3 py-1 rounded-full w-fit"
           >
-            120 références
+  <?= count($plantes) ?> références
           </span>
         </div>
         <!-- Barre d'outils : Recherche + Filtre Catégorie + Tri -->
