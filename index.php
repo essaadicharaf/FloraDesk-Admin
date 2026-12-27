@@ -49,17 +49,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($valeurs['nom'] === '') {
         $erreurs['nom'] = 'Le nom est obligatoire.';
     }
-    if ($valeurs['categorie_id'] === '') {
+    $categorieIds = array_map(static fn (array $categorie): int => (int) $categorie['id'], $categories);
+    if ($valeurs['categorie_id'] === '' || !in_array((int) $valeurs['categorie_id'], $categorieIds, true)) {
         $erreurs['categorie_id'] = 'La catégorie est obligatoire.';
     }
     if (!is_numeric($valeurs['prix_vente']) || (float) $valeurs['prix_vente'] <= 0) {
         $erreurs['prix_vente'] = 'Le prix doit être supérieur à 0.';
     }
-    if (!is_numeric($valeurs['stock']) || (int) $valeurs['stock'] < 0) {
-        $erreurs['stock'] = 'Le stock doit être supérieur ou égal à 0.';
+    if (filter_var($valeurs['stock'], FILTER_VALIDATE_INT) === false || (int) $valeurs['stock'] < 0) {
+        $erreurs['stock'] = 'Le stock doit être un nombre entier supérieur ou égal à 0.';
     }
-    if (!is_numeric($valeurs['seuil_alerte']) || (int) $valeurs['seuil_alerte'] < 0) {
-        $erreurs['seuil_alerte'] = 'Le seuil doit être supérieur ou égal à 0.';
+    if (filter_var($valeurs['seuil_alerte'], FILTER_VALIDATE_INT) === false || (int) $valeurs['seuil_alerte'] < 0) {
+        $erreurs['seuil_alerte'] = 'Le seuil doit être un nombre entier supérieur ou égal à 0.';
     }
 
     if ($erreurs === []) {
@@ -289,7 +290,6 @@ $plantesCritiques = getPlantesCritiques($pdo);
             </p>
         </div>
         <!-- Grille Responsive des Plantes -->
-        <p id="plant-delete-feedback" role="status" class="hidden rounded-lg border px-4 py-3 text-sm font-medium"></p>
         <div id="plants-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <?php foreach ($plantes as $plante): ?>
                 <article class="rounded-2xl border border-[#CFB53B]/60 bg-[#FFFFF7] p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -400,32 +400,6 @@ $plantesCritiques = getPlantesCritiques($pdo);
         </form>
     </section>
 
-    <dialog
-            id="plant-delete-dialog"
-            aria-labelledby="plant-delete-title"
-            aria-describedby="plant-delete-message"
-            class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#CFB53B] bg-[#FFFFF0] p-5 text-[#1A2626] shadow-xl backdrop:bg-black/50"
-    >
-        <h2 id="plant-delete-title" class="text-xl font-bold text-[#800020]">Supprimer la plante</h2>
-        <p id="plant-delete-message" class="mt-2 text-sm"></p>
 
-        <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
-            <button
-                    type="submit"
-                    value="cancel"
-                    autofocus
-                    class="rounded-lg border border-[#CFB53B] px-4 py-2 text-sm font-semibold"
-            >
-                Annuler
-            </button>
-            <button
-                    type="submit"
-                    value="confirm"
-                    class="rounded-lg bg-[#800020] px-4 py-2 text-sm font-semibold text-white"
-            >
-                Supprimer
-            </button>
-        </form>
-    </dialog>
 </main>
 <?php require __DIR__ . '/includes/footer.php'; ?>
